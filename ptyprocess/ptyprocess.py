@@ -319,7 +319,20 @@ class PtyProcess(object):
         # [issue #119] 2. After forking, the parent closes the writing end
         # of the pipe and reads from the reading end.
         os.close(exec_err_pipe_write)
-        exec_err_data = os.read(exec_err_pipe_read, 4096)
+        try:
+            exec_err_data = os.read(exec_err_pipe_read, 4096)
+        except KeyboardInterrupt:
+            # No process is returned to the caller when spawn is interrupted.
+            # Attempt both cleanups without masking the original interrupt.
+            try:
+                os.close(exec_err_pipe_read)
+            except BaseException:
+                pass
+            try:
+                inst.close(force=True)
+            except BaseException:
+                pass
+            raise
         os.close(exec_err_pipe_read)
 
         # [issue #119] 6. The parent reads eof (a zero-length read) if the
